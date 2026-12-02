@@ -5647,7 +5647,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
             return aliases.some(alias => school.includes(alias));
         }
         function matchesGradSummaryMajor(unitName, majorName) {
-            const unit = String(unitName || '').replace(/\s+/g, '');
+            const unit = String(unitName || '').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g, '');
             const aliases = {
                 '의예과·의학과': ['의예과', '의학과', '의학부(의예)'], '약학과': ['약학과', '약학부'],
                 '수의예과': ['수의예과'], '치의예과': ['치의예과'], '한의예과': ['한의예과']
@@ -6214,7 +6214,15 @@ function applyGradFilter() {
             return (first.includes('합격') && !first.includes('불합격')) || final === '최초합격' || final === '추가합격';
         }
         function selectClassUniversitySummary(name) {
-            classUniversitySummarySelection = classUniversitySummarySelection === name ? null : name;
+            const next = classUniversitySummarySelection === name ? null : name;
+            if (next) {
+                resetClassSusiSearch();
+                for (const id of ['classNameSearchInput', 'classUnivInput', 'classAdmissionInput', 'classMajorInput']) {
+                    const input = document.getElementById(id);
+                    if (input) input.value = '';
+                }
+            }
+            classUniversitySummarySelection = next;
             renderClassTable();
         }
         window.selectClassUniversitySummary = selectClassUniversitySummary;
