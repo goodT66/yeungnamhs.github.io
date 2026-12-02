@@ -5649,7 +5649,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
         function matchesGradSummaryMajor(unitName, majorName) {
             const unit = String(unitName || '').replace(/\s+/g, '');
             const aliases = {
-                '의예과·의학과': ['의예과', '의학과'], '약학과': ['약학과', '약학부'],
+                '의예과·의학과': ['의예과', '의학과', '의학부(의예)'], '약학과': ['약학과', '약학부'],
                 '수의예과': ['수의예과'], '치의예과': ['치의예과'], '한의예과': ['한의예과']
             }[majorName] || [];
             if (!aliases.length) return false;
