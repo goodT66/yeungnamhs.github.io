@@ -1399,6 +1399,18 @@ import {
 
     
 let currentUser = null;
+let teacherSessionEnding = false;
+function endTeacherPageSession() {
+    if (teacherSessionEnding) return;
+    teacherSessionEnding = true;
+    currentUser = null;
+    sheetRequestEpoch++;
+    teacherSheetPending.clear();
+    document.body.classList.remove('teacher-authenticated');
+    document.body.style.visibility = 'hidden';
+    // 새 문서로 이동하여 교사 전용 메모리, DOM 및 진행 중 요청을 폐기합니다.
+    window.location.reload();
+}
 const teacherSheetPending = new Map();
 let sheetRequestEpoch = 0;
 function resetSheetRequests() {
@@ -1809,6 +1821,11 @@ function startInterviewDateSync() {
 }
 
     onAuthStateChanged(auth, async (user) => {
+        if (teacherSessionEnding) return;
+        if (currentUser && (!user || currentUser.uid !== user.uid || currentUser.email !== user.email)) {
+            endTeacherPageSession();
+            return;
+        }
         const loginBtn = document.getElementById('loginBtn');
         const userInfo = document.getElementById('userInfo');
 
@@ -1921,10 +1938,13 @@ interviewDateCache = {};
 
     window.logout = async () => {
         await signOut(auth);
-        alert("로그아웃 되었습니다.");
+        endTeacherPageSession();
     };
 
     window.getCurrentUser = () => currentUser;
+    window.addEventListener('pageshow', event => {
+        if (event.persisted && (teacherSessionEnding || currentUser)) endTeacherPageSession();
+    });
 
 
     // Firebase 모듈 범위 안에서 인증 사용자와 Firestore 객체를 사용해 날짜를 저장합니다.
