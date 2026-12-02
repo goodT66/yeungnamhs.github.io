@@ -7769,12 +7769,25 @@ async function loadSecureStudentPhoto(student){
   if(parts.some(v=>!/^\d{1,2}$/.test(v)))return '';
   const key=user.uid+':'+parts.map(Number).join(':');
   const valid=()=>epoch===photoEpoch&&window.getCurrentUser?.()===user;
-  if(photoCache.has(key))return photoCache.get(key);
+  if(photoCache.has(key)){
+    const cached=photoCache.get(key);
+    photoCache.delete(key); photoCache.set(key,cached);
+    return cached;
+  }
   let pending=photoPending.get(key);
   if(!pending){
     pending=window.fetchSecureStudentPhoto(...parts).then(url=>{
       if(!valid())return '';
-      if(url){if(photoCache.size>=12)photoCache.delete(photoCache.keys().next().value);photoCache.set(key,url);}
+      if(url){
+        photoCache.set(key,url);
+        let total=0;
+        for(const value of photoCache.values())total+=value.length;
+        while(photoCache.size>48||total>16*1024*1024){
+          const oldest=photoCache.keys().next().value;
+          total-=photoCache.get(oldest).length;
+          photoCache.delete(oldest);
+        }
+      }
       return url;
     });
     photoPending.set(key,pending);
