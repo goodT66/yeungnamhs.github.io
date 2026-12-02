@@ -2179,13 +2179,22 @@ let admissions2028Ready = false;
 const admissions2028Collection = "admissions2028";
 const admissions2028SeedVersion = 9;
 function escapeAdmHtml(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-async function loadAdmissions2028() {
+let admissions2028Pending = null;
+function loadAdmissions2028() {
+  if (admissions2028Ready) return Promise.resolve();
+  if (admissions2028Pending) return admissions2028Pending;
+  const pending = loadAdmissions2028Once();
+  admissions2028Pending = pending;
+  const clear = () => { if (admissions2028Pending === pending) admissions2028Pending = null; };
+  pending.then(clear, clear);
+  return pending;
+}
+async function loadAdmissions2028Once() {
   if (admissions2028Ready) return;
   const body = document.getElementById("admTableBody");
   try {
     const snap = await getDocs(collection(db, admissions2028Collection));
-    const versionSnap = await getDocs(collection(db, "appMetadata"));
-    const versionDoc = versionSnap.docs.find(d => d.id === "admissions2028SeedVersion");
+    const versionDoc = await getDoc(doc(db, "appMetadata", "admissions2028SeedVersion"));
     const needsSeedUpdate = snap.empty || Number(versionDoc?.data()?.version || 0) < admissions2028SeedVersion;
     if (needsSeedUpdate) {
       // 최초 1회만 제공 자료를 Firestore에 채웁니다. 교사 인증 사용자의 쓰기 권한이 필요합니다.
