@@ -1349,6 +1349,20 @@ import {
     const save2026SusiCallable = httpsCallable(getFunctions(app, "asia-northeast3"), "save2026Susi", { timeout: 65000 });
     const getStudentInfoCallable = httpsCallable(getFunctions(app, "asia-northeast3"), "getStudentInfo", { timeout: 65000 });
     const getTeacherSheetCallable = httpsCallable(getFunctions(app, "asia-northeast3"), "getTeacherSheet", { timeout: 65000 });
+    const getStudentPhotoCallable = httpsCallable(getFunctions(app, "asia-northeast3"), "getStudentPhoto", { timeout: 65000 });
+    window.fetchSecureStudentPhoto = async (grade, classNo, studentNo) => {
+        const user = currentUser, epoch = sheetRequestEpoch;
+        const valid = () => user && currentUser === user && auth.currentUser?.uid === user.uid && epoch === sheetRequestEpoch && ALLOWED_EMAILS.includes(user.email);
+        if (!valid()) throw new Error('교사 인증이 필요합니다.');
+        const idToken = await user.getIdToken();
+        if (!valid()) throw new Error('로그인 상태가 변경되었습니다.');
+        const {data} = await getStudentPhotoCallable({idToken, grade, classNo, studentNo});
+        if (!valid()) throw new Error('로그인 상태가 변경되었습니다.');
+        if (data?.success !== true) throw new Error('사진 조회 실패');
+        if (data.found === false) return '';
+        if (data.found !== true || !['image/jpeg','image/png','image/webp'].includes(data.mimeType) || typeof data.base64 !== 'string' || data.base64.length > 2796204 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.base64)) throw new Error('사진 응답 오류');
+        return 'data:' + data.mimeType + ';base64,' + data.base64;
+    };
     const provider = new GoogleAuthProvider();
 
     const TEACHER_NAMES = {
@@ -1388,6 +1402,7 @@ let currentUser = null;
 const teacherSheetPending = new Map();
 let sheetRequestEpoch = 0;
 function resetSheetRequests() {
+    window.clearSecureStudentPhotos?.();
     window.clearCsatPrelimCache?.();
     document.getElementById('classUniversitySummary')?.replaceChildren();
     window.clearGradJeongsiCache?.();
@@ -2382,8 +2397,6 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
     <script>
         const SHEET_ID = '1psYLHk_Wnl-S-yvkTq9BK80byIxqulTMxlPXHLPB-BM';
 
-        const PHOTO_LIST_SPREADSHEET_ID = '1z3F-iguU4iphMr_4cX6r2MAdhyxfViBh1bocMPWMmkI';
-        const PHOTO_LIST_API_URL = 'https://script.google.com/a/macros/yeungnam.hs.kr/s/AKfycbxHCKsc9cNZAaWGytujMZX0YTn7Aj_Dm_3xGgRAz71y9x0fqpcCNKpX56B-7tly6y7T/exec';
 
 
         // 화면 전환 시 메인 대시보드와 각 조회 화면 중 하나만 표시합니다.
@@ -4543,7 +4556,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
         function prepareMockStudentDetails() {
             if (!window.getCurrentUser?.()) return;
             if (typeof loadStudentInfoRows === 'function') loadStudentInfoRows().catch(() => {});
-            if (typeof loadStudentPhotoMap === 'function') loadStudentPhotoMap().catch(() => {});
+
         }
         async function fetchMockData() {
             if (mockDataLoaded) { if (document.getElementById('gradeSelect')?.options.length <= 1) populateGradeDropdown(); return; }
@@ -7017,8 +7030,19 @@ async function initializeSusiMockLookup() {
  catch(e){console.error('수시 입결 모의고사 조회 초기화 실패:',e);status.textContent='학생 명단 또는 모의고사 자료를 불러오지 못했습니다.';}
 }
 function clearSusiMockResult(){['susiMockAverageValue','susiMockKorValue','susiMockMathValue','susiMockEngGradeValue','susiMockHistGradeValue','susiMockInq1Value','susiMockInq2Value'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='-';});const avg=document.getElementById('susiMockAverageValue');if(avg)delete avg.dataset.average;selectedSusiMockAverage=null;}
-function clearSusiMockStudentPhoto(){const img=document.getElementById('susiMockStudentPhoto');if(img){img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');}}
-async function updateSusiMockStudentPhoto(){const img=document.getElementById('susiMockStudentPhoto'),g=document.getElementById('susiMockGrade').value,c=document.getElementById('susiMockClass').value,[n,name]=document.getElementById('susiMockStudent').value.split('|');clearSusiMockStudentPhoto();if(!n||!name)return;const student=studentLookupRows.find(x=>x.grade===g&&x.cls===c&&x.no===n&&x.name===name);if(!student)return;try{await loadStudentPhotoMap();const selected=document.getElementById('susiMockStudent').value;if(selected!==`${n}|${name}`)return;const fileId=getStudentPhotoFileId(student);if(!fileId||!img)return;let url=fileId;if(/^[\w-]{20,}$/.test(fileId))url=`https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w800`;else{const match=fileId.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(match)url=`https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w800`;}img.onerror=()=>{img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');};img.src=url;img.classList.remove('hidden');}catch(err){console.warn('정시 입결 조회 학생 사진을 불러오지 못했습니다.',err);}}
+function clearSusiMockStudentPhoto(){susiPhotoSeq++;const img=document.getElementById('susiMockStudentPhoto');if(img){img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');}}
+async function updateSusiMockStudentPhoto(){
+  clearSusiMockStudentPhoto();
+  const seq=susiPhotoSeq,img=document.getElementById('susiMockStudentPhoto'),g=document.getElementById('susiMockGrade').value,c=document.getElementById('susiMockClass').value,[n,name]=document.getElementById('susiMockStudent').value.split('|');
+  if(!n||!name||!img)return;
+  const student=studentLookupRows.find(x=>x.grade===g&&x.cls===c&&x.no===n&&x.name===name);
+  if(!student)return;
+  try{
+    const url=await loadSecureStudentPhoto(student);
+    if(!url||seq!==susiPhotoSeq||document.getElementById('susiMockGrade').value!==g||document.getElementById('susiMockClass').value!==c||document.getElementById('susiMockStudent').value!==n+'|'+name)return;
+    img.onerror=()=>{img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');};img.src=url;img.classList.remove('hidden');
+  }catch{console.warn('정시 입결 조회 학생 사진 조회 실패');}
+}
 function onSusiMockGradeChange(){const g=document.getElementById('susiMockGrade').value,c=document.getElementById('susiMockClass'),s=document.getElementById('susiMockStudent'),e=document.getElementById('susiMockExam');c.innerHTML='<option value="">반</option>';s.innerHTML='<option value="">번호-이름</option>';e.innerHTML='<option value="">모의고사 월</option>';[...new Set(studentLookupRows.filter(x=>x.grade===g).map(x=>x.cls))].sort((a,b)=>Number(a)-Number(b)).forEach(x=>c.add(new Option(x+'반',x)));c.disabled=!g;s.disabled=true;e.disabled=true;clearSusiMockStudentPhoto();clearSusiMockResult();}
 function onSusiMockClassChange(){const g=document.getElementById('susiMockGrade').value,c=document.getElementById('susiMockClass').value,s=document.getElementById('susiMockStudent'),e=document.getElementById('susiMockExam');s.innerHTML='<option value="">번호-이름</option>';e.innerHTML='<option value="">모의고사 월</option>';studentLookupRows.filter(x=>x.grade===g&&x.cls===c).sort((a,b)=>Number(a.no)-Number(b.no)).forEach(x=>s.add(new Option(`${x.no}번 - ${x.name}`,`${x.no}|${x.name}`)));s.disabled=!(g&&c);e.disabled=true;clearSusiMockStudentPhoto();clearSusiMockResult();}
 function getSusiMockSelectedRows(){const g=document.getElementById('susiMockGrade').value,c=document.getElementById('susiMockClass').value,[n,name]=document.getElementById('susiMockStudent').value.split('|'),s=studentLookupRows.find(x=>x.grade===g&&x.cls===c&&x.no===n&&x.name===name);if(!s)return[];const ids=new Set([`${s.grade}${String(s.cls).padStart(2,'0')}${String(s.no).padStart(2,'0')}`,`${s.grade}${s.cls}${s.no}`,`${s.grade}${String(s.cls).padStart(2,'0')}${s.no}`]);return lookupMockRows.filter(r=>{if(r.name.trim()!==s.name.trim())return false;const id=String(r.id).replace(/\D/g,'');return ids.has(id)||(id.startsWith(s.grade)&&id.endsWith(String(s.no).padStart(2,'0'))&&id.includes(String(s.cls)));});}
@@ -7694,138 +7718,56 @@ function getLookupSelectedStudent(){
   if(!grade||!cls||!val)return null;const [no,name]=val.split('|');
   return studentLookupRows.find(s=>s.grade===grade&&s.cls===cls&&s.no===no&&s.name===name)||null;
 }
-let studentPhotoMap = null;
-let studentPhotoLoadPromise = null;
-
-async function loadStudentPhotoMap(){
-  if(studentPhotoMap) return studentPhotoMap;
-  if(studentPhotoLoadPromise) return studentPhotoLoadPromise;
-
-  studentPhotoLoadPromise = new Promise((resolve, reject) => {
-    if(!PHOTO_LIST_API_URL || PHOTO_LIST_API_URL.includes('여기에_배포한_')){
-      reject(new Error('학생 사진 API 주소가 설정되지 않았습니다. Apps Script 웹 앱 URL을 입력해 주세요.'));
-      return;
-    }
-
-    const callbackName = '__photoListCallback_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    let finished = false;
-    const cleanup = () => {
-      if(finished) return;
-      finished = true;
-      clearTimeout(timeoutId);
-      script.remove();
-      try { delete window[callbackName]; } catch(e) { window[callbackName] = undefined; }
-    };
-    const timeoutId = setTimeout(() => {
-      cleanup();
-      reject(new Error('학생 사진 API 응답 시간이 초과되었습니다. 웹 앱 배포 권한과 로그인 상태를 확인해 주세요.'));
-    }, 15000);
-
-    window[callbackName] = payload => {
-      cleanup();
-      if(!payload || payload.error){
-        reject(new Error(payload && payload.error ? payload.error : '학생 사진 API 응답 형식이 올바르지 않습니다.'));
-        return;
-      }
-
-      const clean = v => String(v ?? '').trim().replace(/^\uFEFF/, '');
-      const map = {};
-      (Array.isArray(payload.rows) ? payload.rows : []).forEach(row => {
-        const gradeNo = clean(row.grade).replace(/\D/g, '');
-        const classNo = clean(row.classNo).replace(/\D/g, '');
-        const studentNo = clean(row.studentNo).replace(/\D/g, '');
-        const photoId = clean(row.fileId);
-        if(!gradeNo || !classNo || !studentNo || !photoId) return;
-        const key = `${gradeNo}${classNo.padStart(2,'0')}${studentNo.padStart(2,'0')}`;
-        map[key] = photoId;
-      });
-
-      studentPhotoMap = map;
-      console.info('학생 사진 목록을 불러왔습니다. 매칭된 사진 수:', Object.keys(map).length);
-      resolve(map);
-    };
-
-    script.onerror = () => {
-      cleanup();
-      reject(new Error('학생 사진 API를 불러오지 못했습니다. 웹 앱 URL과 배포 권한을 확인해 주세요.'));
-    };
-    script.src = PHOTO_LIST_API_URL + (PHOTO_LIST_API_URL.includes('?') ? '&' : '?')
-      + 'callback=' + encodeURIComponent(callbackName) + '&t=' + Date.now();
-    document.head.appendChild(script);
-  }).catch(error => {
-    studentPhotoLoadPromise = null;
-    console.warn('학생 사진 목록을 불러오지 못했습니다.', error);
-    return {};
-  });
-
-  return studentPhotoLoadPromise;
-}
-function updateMockStudentPhoto(sid, name){
-  const img = document.getElementById('mockSelectedStudentPhoto');
-  if(!img) return;
-
-  img.onerror = () => {
-    img.onerror = null;
-    img.removeAttribute('src');
-    img.classList.add('hidden');
-  };
-  img.classList.add('hidden');
-  img.removeAttribute('src');
-
-  if(!sid || String(sid).length < 5) return;
-  const student = {
-    grade: String(sid).charAt(0),
-    cls: String(sid).substring(1, 3),
-    no: String(sid).substring(3, 5),
-    name: name || ''
-  };
-
-  loadStudentPhotoMap().then(() => {
-    const currentSid = document.getElementById('studentSelect')?.value;
-    if(currentSid !== sid) return;
-
-    const fileId = getStudentPhotoFileId(student);
-    if(!fileId) return;
-
-    let url = fileId;
-    if(/^[\w-]{20,}$/.test(fileId)){
-      url = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w500`;
-    } else {
-      const match = fileId.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-      if(match) url = `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w500`;
-    }
-
-    img.src = url;
-    img.classList.remove('hidden');
-  }).catch(error => {
-    console.warn('성적 추이 학생 사진을 불러오지 못했습니다.', error);
-  });
-}
-
-function getStudentPhotoFileId(student){
-  if(!student) return '';
-  const candidates=[
-    `${student.grade}${String(student.cls).padStart(2,'0')}${String(student.no).padStart(2,'0')}`,
-    `${student.grade}${student.cls}${student.no}`,
-    `${student.grade}${String(student.cls).padStart(2,'0')}${student.no}`
-  ];
-  for(const id of candidates){
-    const found=studentPhotoMap && studentPhotoMap[id];
-    if(found) return found;
+const photoPending = new Map(), photoCache = new Map();
+let photoEpoch = 0, mockPhotoSeq = 0, susiPhotoSeq = 0, lookupPhotoSeq = 0;
+window.clearSecureStudentPhotos = () => {
+  photoEpoch++; mockPhotoSeq++; susiPhotoSeq++; lookupPhotoSeq++;
+  photoPending.clear(); photoCache.clear();
+  for(const id of ['mockSelectedStudentPhoto','susiMockStudentPhoto']){
+    const img=document.getElementById(id);
+    if(img){img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');}
   }
-  return '';
+  setLookupPhoto('');
+};
+async function loadSecureStudentPhoto(student){
+  const user=window.getCurrentUser?.(), epoch=photoEpoch;
+  if(!user||!student)return '';
+  const parts=[student.grade,student.cls,student.no].map(v=>String(v??'').trim().replace(/(?:학년|반|번)$/,'').trim());
+  if(parts.some(v=>!/^\d{1,2}$/.test(v)))return '';
+  const key=user.uid+':'+parts.map(Number).join(':');
+  const valid=()=>epoch===photoEpoch&&window.getCurrentUser?.()===user;
+  if(photoCache.has(key))return photoCache.get(key);
+  let pending=photoPending.get(key);
+  if(!pending){
+    pending=window.fetchSecureStudentPhoto(...parts).then(url=>{
+      if(!valid())return '';
+      if(url){if(photoCache.size>=12)photoCache.delete(photoCache.keys().next().value);photoCache.set(key,url);}
+      return url;
+    });
+    photoPending.set(key,pending);
+    const clear=()=>{if(photoPending.get(key)===pending)photoPending.delete(key);};
+    pending.then(clear,clear);
+  }
+  const url=await pending;
+  return valid()?url:'';
 }
-
+async function updateMockStudentPhoto(sid,name){
+  const seq=++mockPhotoSeq,img=document.getElementById('mockSelectedStudentPhoto');
+  if(!img)return;
+  img.onerror=null;img.classList.add('hidden');img.removeAttribute('src');
+  if(!sid||String(sid).length<5)return;
+  try{
+    const url=await loadSecureStudentPhoto({grade:String(sid).charAt(0),cls:String(sid).substring(1,3),no:String(sid).substring(3,5)});
+    if(!url||seq!==mockPhotoSeq||document.getElementById('studentSelect')?.value!==sid)return;
+    img.onerror=()=>{img.onerror=null;img.removeAttribute('src');img.classList.add('hidden');};
+    img.src=url;img.classList.remove('hidden');
+  }catch{console.warn('성적 추이 학생 사진 조회 실패');}
+}
 function setLookupPhoto(photo){
   const box=document.getElementById('lookupStudentPhoto');if(!box)return;box.innerHTML='';
   if(photo){
-    let url=photo;
-    if(/^[\w-]{20,}$/.test(photo)) url=`https://drive.google.com/thumbnail?id=${encodeURIComponent(photo)}&sz=w500`;
-    const m=photo.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-    if(m)url=`https://drive.google.com/thumbnail?id=${encodeURIComponent(m[1])}&sz=w500`;
-    const img=document.createElement('img');img.src=url;img.alt='학생 사진';img.className='w-full h-full object-cover';
-    img.onerror=()=>{box.innerHTML='<span class="text-5xl">👤</span><span class="text-xs mt-2">사진을 표시할 수 없습니다</span>';};
+    const img=document.createElement('img');img.src=photo;img.alt='학생 사진';img.className='w-full h-full object-cover';
+    img.onerror=()=>{if(img.parentNode===box)box.innerHTML='<span class="text-5xl">👤</span><span class="text-xs mt-2">사진을 표시할 수 없습니다</span>';};
     box.appendChild(img);
   }else box.innerHTML='<span class="text-5xl">👤</span><span class="text-xs mt-2">학생 사진 없음</span>';
 }
@@ -7983,20 +7925,21 @@ async function saveLookupSusiPlan(){
 window.saveLookupSusiPlan=saveLookupSusiPlan;
 
 function renderStudentLookupCard(){
+ const seq=++lookupPhotoSeq;
+ setLookupPhoto('');
  const s=getLookupSelectedStudent();
  if(!s){document.getElementById('studentLookupCard').classList.add('hidden');document.getElementById('studentLookupEmpty').classList.remove('hidden');return;}
  document.querySelector('[data-info="grade"]').textContent=s.grade+'학년';document.querySelector('[data-info="classNo"]').textContent=s.cls+' / '+s.no;document.querySelector('[data-info="name"]').textContent=s.name;
  document.querySelector('[data-info="grade5"]').textContent=s.grade5||'-';
  document.querySelector('[data-info="grade9"]').textContent=s.grade9||'-';
- setLookupPhoto(s.photo);
+
  const susiSaveButton=document.getElementById('lookupSusiSaveButton');if(susiSaveButton)susiSaveButton.style.display=String(s.grade).replace(/\\D/g,'')==='3'?'none':'';
  document.getElementById('studentLookupEmpty').classList.add('hidden');document.getElementById('studentLookupCard').classList.remove('hidden');refreshLookupMockExams();loadLookupSusiPlan();
- loadStudentPhotoMap().then(()=>{
+ loadSecureStudentPhoto(s).then(url=>{
    const selected=getLookupSelectedStudent();
-   if(!selected || selected.grade!==s.grade || selected.cls!==s.cls || selected.no!==s.no || selected.name!==s.name) return;
-   const fileId=getStudentPhotoFileId(s);
-   setLookupPhoto(fileId || s.photo || '');
- });
+   if(seq!==lookupPhotoSeq||!selected||selected.grade!==s.grade||selected.cls!==s.cls||selected.no!==s.no||selected.name!==s.name)return;
+   setLookupPhoto(url);
+ }).catch(()=>console.warn('학생정보 사진 조회 실패'));
 }
 
 </script>
