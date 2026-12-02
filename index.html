@@ -1608,14 +1608,7 @@ window.cloudDataStore = {
     },
     deleteNotice: async (id) => {
         if (!currentUser || !ALLOWED_EMAILS.includes(currentUser.email)) throw new Error("교사 로그인이 필요합니다.");
-        // 실제 전달 사항 삭제를 먼저 실행합니다. 마이그레이션 표시 기록이 거부되더라도 삭제를 막지 않습니다.
         await deleteDoc(doc(db, "notices", String(id)));
-        try {
-            await setDoc(doc(db, "notices", "legacy_migration_state_v1"), { _systemRecord: true, migrationComplete: true, updatedBy: currentUser.email, updatedAt: serverTimestamp() }, { merge: true });
-        } catch (markerError) {
-            // 표시 기록이 보안 규칙에 의해 거부되어도 삭제는 이미 성공했습니다.
-            console.warn("전달 사항 마이그레이션 표시 기록 실패(삭제는 완료):", markerError);
-        }
     },
     saveCalendarEvent: async (item) => {
         if (!currentUser || !ALLOWED_EMAILS.includes(currentUser.email)) throw new Error("교사 로그인이 필요합니다.");
@@ -1623,14 +1616,7 @@ window.cloudDataStore = {
     },
     deleteCalendarEvent: async (id) => {
         if (!currentUser || !ALLOWED_EMAILS.includes(currentUser.email)) throw new Error("교사 로그인이 필요합니다.");
-        // 실제 일정 삭제를 먼저 실행합니다. 마이그레이션 표시 기록이 거부되더라도 삭제를 막지 않습니다.
         await deleteDoc(doc(db, "calendarEvents", String(id)));
-        try {
-            await setDoc(doc(db, "calendarEvents", "legacy_migration_state_v1"), { _systemRecord: true, migrationComplete: true, updatedBy: currentUser.email, updatedAt: serverTimestamp() }, { merge: true });
-        } catch (markerError) {
-            // 표시 기록이 보안 규칙에 의해 거부되어도 삭제는 이미 성공했습니다.
-            console.warn("일정 마이그레이션 표시 기록 실패(삭제는 완료):", markerError);
-        }
     },
     saveSupervisorDuty: async (item) => {
         if (!currentUser || !ALLOWED_EMAILS.includes(currentUser.email)) throw new Error("교사 로그인이 필요합니다.");
@@ -1661,19 +1647,6 @@ function stopCloudDataSync(notify = true) {
     if (notify) notifyCloudDataChanged();
 }
 
-async function migrateLegacyLocalDataIfCloudEmpty(collectionName, snapshot) {
-    // 이전 예약 ID는 서버에 저장될 수 없었으므로 빈 컬렉션이 최초 상태인지 삭제 후 상태인지 구분할 수 없습니다.
-    // 오래된 로컬 자료가 자동 복원되지 않도록 서버 확인 후 완료 표시만 기록합니다.
-    if (!currentUser || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || snapshot.size !== 0) return;
-    try {
-        await setDoc(doc(db, collectionName, "legacy_migration_state_v1"), {
-            _systemRecord: true, migrationComplete: true, updatedBy: currentUser.email, updatedAt: serverTimestamp()
-        }, { merge: true });
-    } catch (error) {
-        console.error(`${collectionName} 기존 데이터 이전 오류:`, error);
-    }
-}
-
 function startNoticeSync() {
     const generation = ++noticeSyncGeneration;
     const user = currentUser;
@@ -1682,7 +1655,6 @@ function startNoticeSync() {
     let revision = 0;
     let attempts = 0;
     let listenerFailed = false;
-    let migrationStarted = false;
     let fallbackApplied = false;
     let fallbackPending = false;
     const apply = (snapshot) => {
@@ -1697,10 +1669,6 @@ function startNoticeSync() {
         revision++;
         noticeCache = snapshot.docs.filter(d => d.id !== "legacy_migration_state_v1").map(d => ({ ...d.data(), id: d.id }));
         notifyCloudDataChanged("notices");
-        if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && !migrationStarted) {
-            migrationStarted = true;
-            void migrateLegacyLocalDataIfCloudEmpty("notices", snapshot);
-        }
     };
     const retry = () => {
         if (!active() || noticeRetryTimer !== null || attempts >= 2) return;
@@ -1778,7 +1746,6 @@ function startCloudDataSync() {
         calendarEventCache = snapshot.docs.filter(d => d.id !== "legacy_migration_state_v1").map(d => ({ ...d.data(), id: d.id }));
         calendarEventsReady = true;
         notifyCloudDataChanged("calendar");
-        await migrateLegacyLocalDataIfCloudEmpty("calendarEvents", snapshot);
     }, (error) => {
         console.error("일정 달력 Firestore 동기화 오류:", error);
         alert("일정을 Firebase에서 불러오지 못했습니다. Firestore 보안 규칙과 인터넷 연결을 확인해 주세요.");
