@@ -1756,8 +1756,12 @@ function startNoticeSync() {
         });
     };
     subscribe();
-    void fetchServer();
-    void fetchNoticeFallback();
+    // 정상 실시간 응답이 도착하면 중복 서버 조회를 생략합니다.
+    setTimeout(() => {
+        if (!active() || noticesReady) return;
+        void fetchServer();
+        void fetchNoticeFallback();
+    }, 1500);
 }
 
 function startCloudDataSync() {
