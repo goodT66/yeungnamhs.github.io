@@ -3553,6 +3553,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
             return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         };
         const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        const safeEventArg = value => escapeHTML(JSON.stringify(String(value ?? "")));
         const makeId = () => `${Date.now()}_${Math.random().toString(36).slice(2,9)}`;
         let activeNoticeDate = { grade3: null, dept: null };
         let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -3614,7 +3615,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
             }
             const dates = [...byDate.keys()];
             if (!activeNoticeDate[category] || !dates.includes(activeNoticeDate[category])) activeNoticeDate[category] = dates[0] || null;
-            tabsEl.innerHTML = dates.length ? dates.map(date => `<button onclick="selectNoticeDate('${category}','${date}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${date === activeNoticeDate[category] ? 'bg-blue-700 text-white border-blue-700' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}">${escapeHTML(date)} <span class="opacity-80">(${byDate.get(date).length})</span></button>`).join('') : '<span class="text-sm text-gray-400 py-1">아직 등록된 전달 사항이 없습니다.</span>';
+            tabsEl.innerHTML = dates.length ? dates.map(date => `<button onclick="selectNoticeDate(${safeEventArg(category)},${safeEventArg(date)})" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${date === activeNoticeDate[category] ? 'bg-blue-700 text-white border-blue-700' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}">${escapeHTML(date)} <span class="opacity-80">(${byDate.get(date).length})</span></button>`).join('') : '<span class="text-sm text-gray-400 py-1">아직 등록된 전달 사항이 없습니다.</span>';
             const selected = byDate.get(activeNoticeDate[category]) || notices.filter(n => n.date === activeNoticeDate[category]);
             if (!selected.length) {
                 listEl.innerHTML = '<li class="text-sm text-gray-400 py-4 text-center">날짜 탭을 선택하거나 새 전달 사항을 추가하세요.</li>';
@@ -3622,7 +3623,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
             }
             listEl.innerHTML = selected.map(n => `<li class="rounded-lg border border-gray-100 bg-gray-50 p-3">
                 <div class="notice-card-layout"><div class="min-w-0 w-full"><div class="notice-card-title font-bold text-gray-800 break-words">${escapeHTML(n.title)}</div><div class="notice-rendered-content text-sm text-gray-600 mt-1 break-words">${renderNoticeContent(n.content)}</div><p class="text-xs text-gray-400 mt-2">등록일: ${escapeHTML(n.date)}</p></div>
-                <div class="notice-card-actions flex gap-1 shrink-0"><button onclick="editNotice('${n.id}')" class="text-xs px-2 py-1 rounded bg-white border hover:bg-blue-50">수정</button><button onclick="deleteNotice('${n.id}')" class="text-xs px-2 py-1 rounded bg-white border text-red-600 hover:bg-red-50">삭제</button></div></div>
+                <div class="notice-card-actions flex gap-1 shrink-0"><button onclick="editNotice(${safeEventArg(n.id)})" class="text-xs px-2 py-1 rounded bg-white border hover:bg-blue-50">수정</button><button onclick="deleteNotice(${safeEventArg(n.id)})" class="text-xs px-2 py-1 rounded bg-white border text-red-600 hover:bg-red-50">삭제</button></div></div>
             </li>`).join('');
         }
         function selectNoticeDate(category, date) { activeNoticeDate[category] = date; renderNoticeCategory(category); }
@@ -3772,7 +3773,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
             document.getElementById('noticeEditorHeading').textContent = '전달 사항 수정';
             document.getElementById('noticeEditorDate').value = item.date || todayISO();
             document.getElementById('noticeEditorTitle').value = item.title || '';
-            document.getElementById('noticeEditorContent').innerHTML = plainTextToNoticeHtml(item.content || '');
+            document.getElementById('noticeEditorContent').innerHTML = renderNoticeContent(item.content || '');
             openNoticeEditor();
         }
         async function saveNoticeEditor() {
@@ -4062,7 +4063,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
                 const isNeis = e.source === 'neis';
                 const typeLabel = isNeis ? `<span class="inline-block mr-1 rounded bg-teal-50 text-teal-800 px-1.5 py-0.5 text-[10px] font-bold">나이스${e.type && e.type !== '해당없음' ? ` · ${escapeHTML(e.type)}` : ''}</span>` : '';
                 const gradeLabel = isNeis && e.grade3 === 'N' ? '<span class="text-[10px] text-gray-500 ml-1">(3학년 대상 아님)</span>' : '';
-                const actions = isNeis ? '' : `<div class="flex gap-1 shrink-0"><button onclick="editCalendarEvent('${e.id}')" class="text-xs px-2 py-1 rounded border hover:bg-indigo-50">수정</button><button onclick="deleteCalendarEvent('${e.id}')" class="text-xs px-2 py-1 rounded border text-red-600 hover:bg-red-50">삭제</button></div>`;
+                const actions = isNeis ? '' : `<div class="flex gap-1 shrink-0"><button onclick="editCalendarEvent(${safeEventArg(e.id)})" class="text-xs px-2 py-1 rounded border hover:bg-indigo-50">수정</button><button onclick="deleteCalendarEvent(${safeEventArg(e.id)})" class="text-xs px-2 py-1 rounded border text-red-600 hover:bg-red-50">삭제</button></div>`;
                 return `<li class="border rounded-lg p-3 flex justify-between items-start gap-3 ${isNeis ? 'border-teal-100 bg-teal-50/40' : ''}"><div class="min-w-0">${typeLabel}<p class="font-semibold text-sm text-gray-800 mt-1">${e.time ? `<span class="text-indigo-700">${escapeHTML(e.time)}</span> ` : ''}${escapeHTML(e.title || '일정')}${gradeLabel}</p>${e.content ? `<p class="text-sm text-gray-600 mt-1 whitespace-pre-wrap">${escapeHTML(e.content)}</p>` : ''}</div>${actions}</li>`;
             }).join('');
             list.innerHTML = statusNote + (eventItems || (!statusNote ? '<li class="text-sm text-gray-400 py-3 text-center">선택한 날짜에 등록된 학사 일정이 없습니다.</li>' : ''));
@@ -4448,7 +4449,7 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
                     : '—';
                 const changed = item?.source === 'firebase';
                 const rawTeacher = item?.teacherName ? String(item.teacherName).replace(/\s*선생님\s*$/, '').trim() : '';
-                return `<button type="button" onclick="editSupervisorDutyFromCard('${slot}', '${escapeHTML(rawTeacher).replace(/'/g, '&#39;')}')" aria-label="${slot} 근무 변경" title="눌러서 근무 변경" class="w-full text-left flex flex-row items-center gap-4 border rounded-lg px-4 py-3 min-h-[64px] cursor-pointer hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-indigo-400" style="${group.rowStyle}">
+                return `<button type="button" onclick="editSupervisorDutyFromCard(${safeEventArg(slot)}, ${safeEventArg(rawTeacher)})" aria-label="${slot} 근무 변경" title="눌러서 근무 변경" class="w-full text-left flex flex-row items-center gap-4 border rounded-lg px-4 py-3 min-h-[64px] cursor-pointer hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-indigo-400" style="${group.rowStyle}">
                     <span class="font-bold text-sm flex-shrink-0 " style="${group.textStyle}">${slot}${changed ? ' · 변경' : ''}</span>
                     <span class="text-lg font-extrabold ${item ? 'text-gray-900' : 'text-gray-400'}" style="letter-spacing:0.01em;">${escapeHTML(teacher)}</span>
                 </button>`;
@@ -4931,14 +4932,14 @@ window.filterUniversityAdmissionsInfo=filterUniversityAdmissionsInfo;
                         ? `${selectedGrades.map(item => item.subject).join(',')} <span class="text-red-600 font-extrabold">${formattedTotal}등급</span>`
                         : '-';
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${r.title}</td>
+                tr.innerHTML = `<td>${escapeHTML(r.title)}</td>
                 <td class="text-amber-700 font-bold bg-amber-50/40">${cutoffValue}</td>
-                <td class="text-emerald-700 font-bold bg-emerald-50/40">${r.avg !== '' && r.avg !== null && r.avg !== undefined ? r.avg : '-'}</td>
-                <td>${r.korSubject}</td><td>${r.korStd}</td><td>${r.korPtc ?? '-'}</td><td class="text-red-600 font-bold">${r.korGrd}</td>
-                <td>${r.mathSubject}</td><td>${r.mathStd}</td><td>${r.mathPtc ?? '-'}</td><td class="text-blue-600 font-bold">${r.mathGrd}</td>
-                <td class="font-bold">${r.engGrd}</td><td class="font-bold">${r.histGrd}</td>
-                <td>${r.inq1Sub}</td><td>${r.inq1Std}</td><td>${r.inq1Ptc}</td><td class="text-emerald-600 font-bold">${r.inq1Grd}</td>
-                <td>${r.inq2Sub}</td><td>${r.inq2Std}</td><td>${r.inq2Ptc}</td><td class="text-purple-600 font-bold">${r.inq2Grd}</td>`;
+                <td class="text-emerald-700 font-bold bg-emerald-50/40">${escapeHTML(r.avg !== '' && r.avg !== null && r.avg !== undefined ? r.avg : '-')}</td>
+                <td>${escapeHTML(r.korSubject)}</td><td>${escapeHTML(r.korStd)}</td><td>${escapeHTML(r.korPtc ?? '-')}</td><td class="text-red-600 font-bold">${escapeHTML(r.korGrd)}</td>
+                <td>${escapeHTML(r.mathSubject)}</td><td>${escapeHTML(r.mathStd)}</td><td>${escapeHTML(r.mathPtc ?? '-')}</td><td class="text-blue-600 font-bold">${escapeHTML(r.mathGrd)}</td>
+                <td class="font-bold">${escapeHTML(r.engGrd)}</td><td class="font-bold">${escapeHTML(r.histGrd)}</td>
+                <td>${escapeHTML(r.inq1Sub)}</td><td>${escapeHTML(r.inq1Std)}</td><td>${escapeHTML(r.inq1Ptc)}</td><td class="text-emerald-600 font-bold">${escapeHTML(r.inq1Grd)}</td>
+                <td>${escapeHTML(r.inq2Sub)}</td><td>${escapeHTML(r.inq2Std)}</td><td>${escapeHTML(r.inq2Ptc)}</td><td class="text-purple-600 font-bold">${escapeHTML(r.inq2Grd)}</td>`;
                 fragment.appendChild(tr);
             });
             tbody.appendChild(fragment);
@@ -6516,7 +6517,7 @@ function applyGradFilter() {
                     } else if (idx === 4 || idx === 5 || idx === 9) { 
                         tdClass = "font-bold text-gray-800";
                     }
-                    html += tdClass ? `<td class="${tdClass}">${val}</td>` : `<td>${val}</td>`;
+                    html += tdClass ? `<td class="${tdClass}">${escapeHTML(val)}</td>` : `<td>${escapeHTML(val)}</td>`;
                 });
                 tr.innerHTML = html;
                 if (finalResult.includes('후보')) {
@@ -6831,12 +6832,12 @@ const displayedDate = pendingInterviewDates.has(cloudKey)
                         html += `
                             <td class="p-1 text-center">
                                 <input type="date"
-                                       value="${displayedDate}"
+                                       value="${escapeHTML(displayedDate)}"
                                        data-interview-date="true"
                                        data-student-id="${safeStudentId}"
                                        data-student-name="${safeStudentName}"
                                        data-session-idx="${idx}"
-                                       data-original-value="${savedDate}"
+                                       data-original-value="${escapeHTML(savedDate)}"
                                        onchange="markInterviewDateDirty(this)"
                                        aria-label="지도${idx - 18}회 날짜"
                                        class="border border-gray-300 rounded p-1 text-xs bg-white cursor-pointer hover:border-orange-500 focus:outline-none focus:border-orange-600 transition-colors"
@@ -6850,7 +6851,7 @@ const displayedDate = pendingInterviewDates.has(cloudKey)
                         else if (idx === 1 || idx === 5 || idx === 6) tdClass = "font-bold text-gray-800"; // 학번, 이름, 대학명
                         else if (idx === 9) tdClass = "max-w-[150px] whitespace-normal break-keep text-sm leading-snug"; // 모집단위 줄바꿈
 
-                        html += tdClass ? `<td class="${tdClass}">${val}</td>` : `<td>${val}</td>`;
+                        html += tdClass ? `<td class="${tdClass}">${escapeHTML(val)}</td>` : `<td>${escapeHTML(val)}</td>`;
                     }
                 });
 
@@ -7138,7 +7139,7 @@ async function fetchSusiResultData() {
         susiResultFetchStarted = false;
         console.error("수시입결 데이터 로드 실패", error); 
         const tbody = document.getElementById('susiResultTableBody');
-        if(tbody) tbody.innerHTML = `<tr><td colspan="17" class="text-red-500 py-10 font-bold text-center">데이터를 불러오는 데 실패했습니다.<br>(${error.message})</td></tr>`;
+        if(tbody) tbody.innerHTML = `<tr><td colspan="17" class="text-red-500 py-10 font-bold text-center">데이터를 불러오는 데 실패했습니다.<br>(${escapeHTML(error.message)})</td></tr>`;
         if(spinner) spinner.classList.add('hidden');
     }
 }
@@ -7472,7 +7473,7 @@ function renderSusiResultPage(page) {
             if (idx === 5 || idx === 6) tdClass = 'font-bold text-gray-800';
             if (idx === 14) tdClass = 'font-bold text-yellow-700 bg-yellow-50/50';
             if (idx >= 17 && idx <= 20) tdClass = 'text-blue-700 bg-blue-50/30 font-medium';
-            html += tdClass ? `<td class="${tdClass}">${val}</td>` : `<td>${val}</td>`;
+            html += tdClass ? `<td class="${tdClass}">${escapeHTML(val)}</td>` : `<td>${escapeHTML(val)}</td>`;
         });
         tr.innerHTML = html;
         if (isNearStudentAverage) tr.querySelectorAll('td').forEach(td => td.style.setProperty('background-color', '#fff3c4', 'important'));
