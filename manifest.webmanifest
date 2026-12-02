@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "영남고진로진학",
+  "short_name": "영남고진로진학",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#094b83",
+  "icons": [
+    {
+      "src": "./nami-icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

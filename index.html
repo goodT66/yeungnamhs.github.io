@@ -6,6 +6,11 @@
     <title>영남고등학교 진로진학 상담 시스템</title>
     <meta name="application-name" content="영남고진로진학">
     <meta name="apple-mobile-web-app-title" content="영남고진로진학">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./nami-icon.png">
+    <link rel="icon" type="image/png" href="./nami-icon.png">
+    <script defer src="./install-app.js"></script>
+    <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./app-sw.js").catch(() => {}), {once:true});</script>
     
     <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js" crossorigin>
