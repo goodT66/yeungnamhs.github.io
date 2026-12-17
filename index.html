@@ -6426,11 +6426,14 @@ function applyGradFilter() {
             if(!select) return;
             select.value = '3';
             onClassGradeChange('1');
+            classUniversitySummaryScope = '';
+            renderClassTable();
         }
         window.populateClassGradeDropdown = populateClassGradeDropdown;
 
         let classUniversitySummarySelection = null;
         let classUniversitySummaryStage = "final";
+        let classUniversitySummaryScope = "";
         const CLASS_SUMMARY_MEDICAL_MAJORS = ['의예과·의학과', '약학과', '수의예과', '치의예과', '한의예과'];
         function matchesClassSummarySelection(row, selection) {
             return CLASS_SUMMARY_MEDICAL_MAJORS.includes(selection) ? matchesGradSummaryMajor(row[9], selection) : matchesGradSummaryUniversity(row[5], selection);
@@ -6535,6 +6538,7 @@ function applyGradFilter() {
         window.onClassGradeChange = onClassGradeChange;
 
         function onClassNumChange() {
+            classUniversitySummaryScope = document.getElementById("classNumSelect")?.value || "";
             resetClassSusiSearch();
             const gEl = document.getElementById('classGradeSelect');
             const cEl = document.getElementById('classNumSelect');
@@ -6616,7 +6620,8 @@ function applyGradFilter() {
             const c = cEl.value;
             const nameSearch = nameSearchEl.value.trim();
             const { u, admission, m, first, final: result } = appliedClassSusiSearch;
-            renderClassUniversitySummary(g, c);
+            renderClassUniversitySummary(g, classUniversitySummaryScope);
+            const tableClass = classUniversitySummarySelection ? classUniversitySummaryScope : c;
             
             if(!g) {
                 tbody.innerHTML = '<tr><td colspan="18" class="text-center py-10 text-gray-500">학년을 선택해주세요.</td></tr>';
@@ -6631,9 +6636,9 @@ function applyGradFilter() {
                 const rowAdmission = String(row[7] || '').trim();
                 const rowM = String(row[9] || '').trim();
 
-                if (c === '졸업생') {
+                if (tableClass === '졸업생') {
                     if (!isAlumniSusiRow(row)) return false;
-                } else if (rowG !== g || (c && rowC !== c)) return false;
+                } else if (rowG !== g || (tableClass && rowC !== tableClass)) return false;
                 if (classUniversitySummarySelection && (!matchesClassSummarySelection(row, classUniversitySummarySelection) || !(classUniversitySummaryStage === "first" ? String(row[17] ?? "").replace(/\s+/g, "") === "합격" : (isClassUniversitySummaryAccepted(row) || String(row[17] ?? "").replace(/\s+/g, "") === "합격")))) return false;
                 if (nameSearch && !rowN.toLocaleLowerCase().includes(nameSearch.toLocaleLowerCase())) return false;
                 if (u && !rowU.includes(u)) return false;
