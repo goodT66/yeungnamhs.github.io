@@ -6629,7 +6629,7 @@ function applyGradFilter() {
                 if (c === '졸업생') {
                     if (!isAlumniSusiRow(row)) return false;
                 } else if (rowG !== g || (c && rowC !== c)) return false;
-                if (classUniversitySummarySelection && (!matchesClassSummarySelection(row, classUniversitySummarySelection) || !isClassUniversitySummaryAccepted(row))) return false;
+                if (classUniversitySummarySelection && (!matchesClassSummarySelection(row, classUniversitySummarySelection) || !(isClassUniversitySummaryAccepted(row) || String(row[17] ?? '').replace(/\s+/g, '') === '합격'))) return false;
                 if (nameSearch && !rowN.toLocaleLowerCase().includes(nameSearch.toLocaleLowerCase())) return false;
                 if (u && !rowU.includes(u)) return false;
                 if (admission && !rowAdmission.toLocaleLowerCase().includes(admission.toLocaleLowerCase())) return false;
@@ -6659,6 +6659,10 @@ function applyGradFilter() {
                 });
             } else {
                 filtered.sort((a, b) => parseInt(a[3] || 0) - parseInt(b[3] || 0));
+            }
+            if (classUniversitySummarySelection) {
+                // 최종합격 우선, 각 그룹 내부의 기존 정렬 순서는 유지합니다.
+                filtered.sort((a, b) => Number(isClassUniversitySummaryAccepted(b)) - Number(isClassUniversitySummaryAccepted(a)));
             }
 
             tbody.innerHTML = '';
