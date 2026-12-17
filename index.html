@@ -6435,9 +6435,8 @@ function applyGradFilter() {
             return CLASS_SUMMARY_MEDICAL_MAJORS.includes(selection) ? matchesGradSummaryMajor(row[9], selection) : matchesGradSummaryUniversity(row[5], selection);
         }
         function isClassUniversitySummaryAccepted(row) {
-            const first = String(row[17] ?? '').replace(/\s+/g, '');
             const final = String(row[18] ?? '').replace(/\s+/g, '');
-            return (first.includes('합격') && !first.includes('불합격')) || final === '최초합격' || final === '추가합격';
+            return final === '최초합격' || final === '추가합격';
         }
         function selectClassUniversitySummary(name) {
             const next = classUniversitySummarySelection === name ? null : name;
@@ -6470,7 +6469,7 @@ function applyGradFilter() {
                 return `<button type="button" aria-pressed="${active}" onclick="selectClassUniversitySummary('${escapeHtmlGrad(name)}')" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition" style="${active ? 'background-color:#be123c;border-color:#9f1239;color:#fff;' : 'background-color:#fff1f2;border-color:#fecdd3;color:#374151;'}"><span class="font-semibold" style="color:${active ? '#fff' : '#374151'}">${escapeHtmlGrad(name)}</span><strong style="color:${active ? '#fff' : '#be123c'}">${count}건</strong></button>`;
             });
             const label = c === '졸업생' ? '졸업생' : c ? escapeHtmlGrad(c) + '반' : '전체 반';
-            box.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-gray-800 mr-1">${label} 주요 대학 합격 현황</strong>${buttons.join('')}<span class="mx-1 h-6 border-l border-gray-300" aria-hidden="true"></span><strong class="text-gray-800 mr-1">의약학 계열</strong>${majorButtons.join('')}<span class="ml-2 text-sm font-semibold text-blue-700">* 1단계 합격 또는 최종 최초·추가합격 기준 (지원 건별 1회). 버튼을 다시 누르면 선택이 해제됩니다.</span></div>`;
+            box.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-gray-800 mr-1">${label} 주요 대학 <span style="color:#dc2626;font-weight:700;">최종</span> 합격 현황</strong>${buttons.join('')}<span class="mx-1 h-6 border-l border-gray-300" aria-hidden="true"></span><strong class="text-gray-800 mr-1">의약학 계열</strong>${majorButtons.join('')}<span class="ml-2 text-sm font-semibold text-blue-700">* 최종단계 최초합격 또는 추가합격 기준 (지원 건별 1회). 버튼을 다시 누르면 선택이 해제됩니다.</span></div>`;
         }
         let appliedClassSusiSearch = { u: '', admission: '', m: '', first: '', final: '' };
         function applyClassSusiSearch() {
