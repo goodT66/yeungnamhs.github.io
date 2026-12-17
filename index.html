@@ -6430,6 +6430,7 @@ function applyGradFilter() {
         window.populateClassGradeDropdown = populateClassGradeDropdown;
 
         let classUniversitySummarySelection = null;
+        let classUniversitySummaryStage = "final";
         const CLASS_SUMMARY_MEDICAL_MAJORS = ['의예과·의학과', '약학과', '수의예과', '치의예과', '한의예과'];
         function matchesClassSummarySelection(row, selection) {
             return CLASS_SUMMARY_MEDICAL_MAJORS.includes(selection) ? matchesGradSummaryMajor(row[9], selection) : matchesGradSummaryUniversity(row[5], selection);
@@ -6438,8 +6439,8 @@ function applyGradFilter() {
             const final = String(row[18] ?? '').replace(/\s+/g, '');
             return final === '최초합격' || final === '추가합격';
         }
-        function selectClassUniversitySummary(name) {
-            const next = classUniversitySummarySelection === name ? null : name;
+        function selectClassUniversitySummary(name, stage = "final") {
+            const next = classUniversitySummarySelection === name && classUniversitySummaryStage === stage ? null : name;
             if (next) {
                 resetClassSusiSearch();
                 for (const id of ['classNameSearchInput', 'classUnivInput', 'classAdmissionInput', 'classMajorInput']) {
@@ -6448,6 +6449,7 @@ function applyGradFilter() {
                 }
             }
             classUniversitySummarySelection = next;
+            classUniversitySummaryStage = stage;
             renderClassTable();
         }
         window.selectClassUniversitySummary = selectClassUniversitySummary;
@@ -6457,19 +6459,22 @@ function applyGradFilter() {
             if (!window.getCurrentUser?.()) { box.replaceChildren(); return; }
             const rows = classSusiData.filter(row => c === '졸업생' ? isAlumniSusiRow(row) :
                 String(row[1] ?? '').trim() === g && (!c || String(row[2] ?? '').trim() === c));
-            const accepted = rows.filter(isClassUniversitySummaryAccepted);
+            const renderSummary = (stage) => {
+            const accepted = rows.filter(stage === "first" ? row => String(row[17] ?? "").replace(/\s+/g, "") === "합격" : isClassUniversitySummaryAccepted);
             const buttons = GRAD_SUMMARY_UNIVERSITIES.map(university => {
                 const count = accepted.filter(row => matchesGradSummaryUniversity(row[5], university.name)).length;
-                const active = classUniversitySummarySelection === university.name;
-                return `<button type="button" aria-pressed="${active}" onclick="selectClassUniversitySummary('${escapeHtmlGrad(university.name)}')" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition" style="${active ? 'background-color:#3730a3;border-color:#312e81;color:#fff;' : 'background-color:#eef2ff;border-color:#c7d2fe;color:#374151;'}"><span class="font-semibold" style="color:${active ? '#fff' : '#374151'}">${escapeHtmlGrad(university.name)}</span><strong style="color:${active ? '#fff' : '#1d4ed8'}">${count}건</strong></button>`;
+                const active = classUniversitySummaryStage === stage && classUniversitySummarySelection === university.name;
+                return `<button type="button" aria-pressed="${active}" onclick="selectClassUniversitySummary('${escapeHtmlGrad(university.name)}','${stage}')" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition" style="${active ? 'background-color:#3730a3;border-color:#312e81;color:#fff;' : 'background-color:#eef2ff;border-color:#c7d2fe;color:#374151;'}"><span class="font-semibold" style="color:${active ? '#fff' : '#374151'}">${escapeHtmlGrad(university.name)}</span><strong style="color:${active ? '#fff' : '#1d4ed8'}">${count}건</strong></button>`;
             });
             const majorButtons = CLASS_SUMMARY_MEDICAL_MAJORS.map(name => {
                 const count = accepted.filter(row => matchesClassSummarySelection(row, name)).length;
-                const active = classUniversitySummarySelection === name;
-                return `<button type="button" aria-pressed="${active}" onclick="selectClassUniversitySummary('${escapeHtmlGrad(name)}')" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition" style="${active ? 'background-color:#be123c;border-color:#9f1239;color:#fff;' : 'background-color:#fff1f2;border-color:#fecdd3;color:#374151;'}"><span class="font-semibold" style="color:${active ? '#fff' : '#374151'}">${escapeHtmlGrad(name)}</span><strong style="color:${active ? '#fff' : '#be123c'}">${count}건</strong></button>`;
+                const active = classUniversitySummaryStage === stage && classUniversitySummarySelection === name;
+                return `<button type="button" aria-pressed="${active}" onclick="selectClassUniversitySummary('${escapeHtmlGrad(name)}','${stage}')" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition" style="${active ? 'background-color:#be123c;border-color:#9f1239;color:#fff;' : 'background-color:#fff1f2;border-color:#fecdd3;color:#374151;'}"><span class="font-semibold" style="color:${active ? '#fff' : '#374151'}">${escapeHtmlGrad(name)}</span><strong style="color:${active ? '#fff' : '#be123c'}">${count}건</strong></button>`;
             });
             const label = c === '졸업생' ? '졸업생' : c ? escapeHtmlGrad(c) + '반' : '전체 반';
-            box.innerHTML = `<div class="flex flex-wrap items-center gap-2"><strong class="text-gray-800 mr-1">${label} 주요 대학 <span style="color:#dc2626;font-weight:700;">최종</span> 합격 현황</strong>${buttons.join('')}<span class="mx-1 h-6 border-l border-gray-300" aria-hidden="true"></span><strong class="text-gray-800 mr-1">의약학 계열</strong>${majorButtons.join('')}<span class="ml-2 text-sm font-semibold text-blue-700">* 최종단계 최초합격 또는 추가합격 기준 (지원 건별 1회). 버튼을 다시 누르면 선택이 해제됩니다.</span></div>`;
+            return `<div class="flex flex-wrap items-center gap-2"><strong class="text-gray-800 mr-1">${label} 주요 대학 <span style="color:#dc2626;font-weight:700;">${stage === "first" ? "1단계" : "최종"}</span> 합격 현황</strong>${buttons.join('')}<span class="mx-1 h-6 border-l border-gray-300" aria-hidden="true"></span><strong class="text-gray-800 mr-1">의약학 계열</strong>${majorButtons.join('')}<span class="ml-2 text-sm font-semibold text-blue-700">* ${stage === "first" ? "1단계 합격 기준" : "최종단계 최초합격 또는 추가합격 기준"} (지원 건별 1회). 버튼을 다시 누르면 선택이 해제됩니다.</span></div>`;
+            };
+            box.innerHTML = renderSummary("final") + '<div class="mt-3 pt-3 border-t border-green-200">' + renderSummary("first") + "</div>";
         }
         let appliedClassSusiSearch = { u: '', admission: '', m: '', first: '', final: '' };
         function applyClassSusiSearch() {
@@ -6629,7 +6634,7 @@ function applyGradFilter() {
                 if (c === '졸업생') {
                     if (!isAlumniSusiRow(row)) return false;
                 } else if (rowG !== g || (c && rowC !== c)) return false;
-                if (classUniversitySummarySelection && (!matchesClassSummarySelection(row, classUniversitySummarySelection) || !(isClassUniversitySummaryAccepted(row) || String(row[17] ?? '').replace(/\s+/g, '') === '합격'))) return false;
+                if (classUniversitySummarySelection && (!matchesClassSummarySelection(row, classUniversitySummarySelection) || !(classUniversitySummaryStage === "first" ? String(row[17] ?? "").replace(/\s+/g, "") === "합격" : (isClassUniversitySummaryAccepted(row) || String(row[17] ?? "").replace(/\s+/g, "") === "합격")))) return false;
                 if (nameSearch && !rowN.toLocaleLowerCase().includes(nameSearch.toLocaleLowerCase())) return false;
                 if (u && !rowU.includes(u)) return false;
                 if (admission && !rowAdmission.toLocaleLowerCase().includes(admission.toLocaleLowerCase())) return false;
@@ -6660,7 +6665,7 @@ function applyGradFilter() {
             } else {
                 filtered.sort((a, b) => parseInt(a[3] || 0) - parseInt(b[3] || 0));
             }
-            if (classUniversitySummarySelection) {
+            if (classUniversitySummarySelection && classUniversitySummaryStage === "final") {
                 // 최종합격 우선, 각 그룹 내부의 기존 정렬 순서는 유지합니다.
                 filtered.sort((a, b) => Number(isClassUniversitySummaryAccepted(b)) - Number(isClassUniversitySummaryAccepted(a)));
             }
